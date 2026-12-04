@@ -1,4 +1,4 @@
-[![make.fun](https://make.fun/badge/best-space-exploration-game-20261204-1200/onichan179/best-space-exploration-game/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+[![make.fun](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200) [![make.fun](https://make.fun/badge/best-space-exploration-game-20261204-1200/onichan179/best-space-exploration-game/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200) [![make.fun](https://make.fun/badge/best-space-exploration-game-20261204-1200/onichan179/best-space-exploration-game/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
 
 # STARFALL SURVEY — a 2D space exploration game
 
