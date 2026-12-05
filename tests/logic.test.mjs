@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DOCK, FUEL, SCAN, SHIP, STEP, SURVEY_TARGET } from '../game/src/config.js';
 import { createRandom } from '../game/src/random.js';
-import { EVENT_ANOMALY, EVENT_COMPLETE, EVENT_DOCK, EVENT_SURVEY, PHASE_COMPLETE, PHASE_PLAYING, createWorld } from '../game/src/world.js';
+import { EVENT_ANOMALY, EVENT_COMPLETE, EVENT_DERELICT, EVENT_DOCK, EVENT_PICKUP, EVENT_SURVEY, PHASE_COMPLETE, PHASE_PLAYING, createWorld } from '../game/src/world.js';
 
 const IDLE = { up: false, down: false, left: false, right: false, scan: false };
 const THRUST = { up: true, down: false, left: false, right: false, scan: false };
@@ -103,6 +103,8 @@ test('scanning a planet to the end surveys it and pays Helium-3 and Data into th
   world.reset();
   const s = world.state;
   const planet = s.planets[0];
+  // Park at scan distance first, so no canister is scooped on the way in.
+  park(world, planet.x + planet.radius + 100, planet.y, planet);
   const events = scanBody(world, planet);
   assert.ok(events & EVENT_SURVEY, 'finishing a scan fires EVENT_SURVEY');
   assert.equal(planet.surveyed, true);
@@ -142,6 +144,45 @@ test('scanning an anomaly pays Data without counting toward the five planets', (
   assert.equal(anomaly.scanned, true);
   assert.equal(s.ship.data, anomaly.data);
   assert.equal(s.mission.surveyed, 0, 'anomalies do not count as planets');
+});
+
+test('scanning a derelict wreck salvages Helium-3 and Data without counting as a planet', () => {
+  const world = freshWorld();
+  world.reset();
+  const s = world.state;
+  const wreck = s.derelicts[0];
+  // Park at scan distance first, so no canister is scooped on the way in.
+  park(world, wreck.x + 100, wreck.y, wreck);
+  const events = scanBody(world, wreck);
+  assert.ok(events & EVENT_DERELICT, 'finishing a wreck scan fires EVENT_DERELICT');
+  assert.equal(wreck.scanned, true);
+  assert.equal(s.ship.data, wreck.data);
+  assert.equal(s.ship.helium, wreck.helium);
+  assert.equal(s.mission.surveyed, 0, 'wrecks do not count as planets');
+  assert.ok(s.log.some((l) => l.includes(`SALVAGED ${wreck.name}`)), 'the log records the salvage');
+});
+
+test('flying through a Helium-3 canister scoops it up, once only', () => {
+  const world = freshWorld();
+  world.reset();
+  const s = world.state;
+  const canister = s.pickups[0];
+  park(world, canister.x, canister.y);
+  const events = world.step(STEP, IDLE);
+  assert.ok(events & EVENT_PICKUP, 'scooping a canister fires EVENT_PICKUP');
+  assert.equal(canister.taken, true);
+  assert.equal(s.ship.helium, 6, 'one canister pays 6 Helium-3');
+  world.step(STEP, IDLE);
+  assert.equal(s.ship.helium, 6, 'the same canister cannot pay twice');
+});
+
+test('surveying a planet logs its own discovery line, not just the payout', () => {
+  const world = freshWorld();
+  world.reset();
+  const s = world.state;
+  const planet = s.planets[0];
+  scanBody(world, planet);
+  assert.ok(s.log.some((l) => l.includes(planet.flavor)), `the log carries ${planet.name}'s flavour line`);
 });
 
 test('docking at the station refills the tank', () => {
