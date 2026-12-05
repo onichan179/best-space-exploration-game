@@ -47,6 +47,7 @@ export const SCAN = {
   time: 4,
   maxSpeed: 150,
   anomalyTime: 2.5,
+  derelictTime: 3.5,
 };
 
 /** Docking: how close and how slow to latch onto HAVEN STATION. */
@@ -56,11 +57,11 @@ export const DOCK = { range: 110, maxSpeed: 70 };
  *  world.js; names, colours and yields are the fiction: a scorched rock, an ocean world, a
  *  volcanic ember, an ice moon and a ringed giant. */
 export const PLANETS = [
-  { name: 'VESKAR', kind: 'rock', color: '#c97b4a', dark: '#7a4526', radius: 74, helium: 14, data: 24, x: 1100, y: 860, jitter: 60 },
-  { name: 'THALOR', kind: 'ocean', color: '#3f8fd2', dark: '#1e4f80', radius: 92, helium: 18, data: 30, x: 2350, y: 550, jitter: 80 },
-  { name: 'CINDER', kind: 'volcano', color: '#d84a3a', dark: '#7c2318', radius: 66, helium: 22, data: 28, x: 2950, y: 1650, jitter: 70 },
-  { name: 'NIVARA', kind: 'ice', color: '#bfe3ea', dark: '#6f9aa8', radius: 58, helium: 12, data: 22, x: 1250, y: 1950, jitter: 70 },
-  { name: 'ZEPHYR', kind: 'gas', color: '#d8b25e', dark: '#8a6a2c', radius: 130, helium: 30, data: 36, x: 2900, y: 900, jitter: 60 },
+  { name: 'VESKAR', kind: 'rock', color: '#c97b4a', dark: '#7a4526', radius: 74, helium: 14, data: 24, x: 1100, y: 860, jitter: 60, flavor: 'Ancient lava tubes — helium trapped in the basalt.' },
+  { name: 'THALOR', kind: 'ocean', color: '#3f8fd2', dark: '#1e4f80', radius: 92, helium: 18, data: 30, x: 2350, y: 550, jitter: 80, flavor: 'A world ocean — plankton blooms glow at night.' },
+  { name: 'CINDER', kind: 'volcano', color: '#d84a3a', dark: '#7c2318', radius: 66, helium: 22, data: 28, x: 2950, y: 1650, jitter: 70, flavor: 'Erupting vents — the crust is still cooling.' },
+  { name: 'NIVARA', kind: 'ice', color: '#bfe3ea', dark: '#6f9aa8', radius: 58, helium: 12, data: 22, x: 1250, y: 1950, jitter: 70, flavor: 'Frozen methane seas — something moves under the ice.' },
+  { name: 'ZEPHYR', kind: 'gas', color: '#d8b25e', dark: '#8a6a2c', radius: 130, helium: 30, data: 36, x: 2900, y: 900, jitter: 60, flavor: 'Storm bands wider than worlds — helium in the clouds.' },
 ];
 
 /** The three anomalies: strange signals worth a detour — quick to scan, rich in data. */
@@ -69,6 +70,34 @@ export const ANOMALIES = [
   { name: 'ECHO-2', x: 700, y: 1500, data: 16 },
   { name: 'ECHO-3', x: 2650, y: 2300, data: 16 },
 ];
+
+/** The sector's sun: a bright star that lights the lanes between the planets. */
+export const SUN = { x: 1800, y: 420, radius: 58 };
+
+/** Two derelict wrecks adrift between the lanes: scan them to salvage cargo —
+ *  slower than an anomaly, but they pay Helium-3 as well as Data. */
+export const DERELICTS = [
+  { name: 'KESTREL', x: 1700, y: 820, data: 14, helium: 8 },
+  { name: 'MERIDIAN', x: 2400, y: 2050, data: 14, helium: 8 },
+];
+
+/** Loose Helium-3 canisters, dropped along the survey lanes: fly through one to
+ *  scoop it up. Each canister pays 6 Helium-3. */
+export const PICKUPS = [
+  { x: 900, y: 700 },
+  { x: 1500, y: 700 },
+  { x: 2050, y: 1050 },
+  { x: 2600, y: 1200 },
+  { x: 1900, y: 1750 },
+  { x: 1050, y: 1550 },
+];
+
+/** Comets crossing the sector, bright heads with long tails. */
+export const COMETS = { count: 3 };
+
+/** Small drifting debris scattered through the whole sector: harmless grit that
+ *  makes the empty lanes feel lived-in. */
+export const DEBRIS = { count: 70 };
 
 /** HAVEN STATION, home: where the ship starts, refuels, and must return to finish. */
 export const STATION = { name: 'HAVEN STATION', x: 620, y: 560, radius: 46 };

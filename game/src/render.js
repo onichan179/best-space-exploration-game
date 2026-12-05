@@ -93,7 +93,7 @@ export function createRenderer(canvas, world) {
       const p = worldToScreen(n.x, n.y);
       if (!onScreen(n.x, n.y, n.r)) continue;
       const glow = context.createRadialGradient(p.x, p.y, 10, p.x, p.y, n.r);
-      glow.addColorStop(0, `rgba(${n.color}, 0.16)`);
+      glow.addColorStop(0, `rgba(${n.color}, 0.3)`);
       glow.addColorStop(1, `rgba(${n.color}, 0)`);
       context.fillStyle = glow;
       context.fillRect(p.x - n.r, p.y - n.r, n.r * 2, n.r * 2);
@@ -108,6 +108,166 @@ export function createRenderer(canvas, world) {
         : `rgba(230, 242, 255, ${(0.85 * tw).toFixed(3)})`;
       context.fillRect(p.x - s.size / 2, p.y - s.size / 2, s.size, s.size);
     }
+  }
+
+  /** The sector's sun: a bright star with long rays, the light of the lanes. */
+  function drawSun(sun) {
+    const pos = worldToScreen(sun.x, sun.y);
+    if (!onScreen(sun.x, sun.y, 320)) return;
+    const glow = context.createRadialGradient(pos.x, pos.y, 6, pos.x, pos.y, 300);
+    glow.addColorStop(0, 'rgba(255, 244, 200, 0.5)');
+    glow.addColorStop(0.35, 'rgba(255, 210, 110, 0.16)');
+    glow.addColorStop(1, 'rgba(255, 210, 110, 0)');
+    context.fillStyle = glow;
+    context.fillRect(pos.x - 300, pos.y - 300, 600, 600);
+    // Four long rays, slowly turning.
+    context.save();
+    context.translate(pos.x, pos.y);
+    context.rotate(animTime * 0.05);
+    context.strokeStyle = 'rgba(255, 236, 170, 0.55)';
+    context.lineWidth = 3;
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i * Math.PI) / 2;
+      context.beginPath();
+      context.moveTo(Math.cos(a) * (sun.radius + 6), Math.sin(a) * (sun.radius + 6));
+      context.lineTo(Math.cos(a) * (sun.radius + 64), Math.sin(a) * (sun.radius + 64));
+      context.stroke();
+    }
+    context.restore();
+    const core = context.createRadialGradient(pos.x - 10, pos.y - 10, 4, pos.x, pos.y, sun.radius);
+    core.addColorStop(0, '#fffbe8');
+    core.addColorStop(0.6, '#ffe9a8');
+    core.addColorStop(1, '#ffb347');
+    context.fillStyle = core;
+    context.beginPath();
+    context.arc(pos.x, pos.y, sun.radius, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  /** A comet: bright head, long fading tail behind its path. */
+  function drawComet(c) {
+    const pos = worldToScreen(c.x, c.y);
+    if (!onScreen(c.x, c.y, 320)) return;
+    const speed = Math.hypot(c.vx, c.vy) || 1;
+    const tx = -c.vx / speed;
+    const ty = -c.vy / speed;
+    const tail = context.createLinearGradient(pos.x, pos.y, pos.x + tx * 190, pos.y + ty * 190);
+    tail.addColorStop(0, 'rgba(190, 235, 255, 0.7)');
+    tail.addColorStop(1, 'rgba(190, 235, 255, 0)');
+    context.strokeStyle = tail;
+    context.lineWidth = 7;
+    context.lineCap = 'round';
+    context.beginPath();
+    context.moveTo(pos.x, pos.y);
+    context.lineTo(pos.x + tx * 190, pos.y + ty * 190);
+    context.stroke();
+    const glow = context.createRadialGradient(pos.x, pos.y, 1, pos.x, pos.y, c.head * 4);
+    glow.addColorStop(0, 'rgba(220, 245, 255, 0.9)');
+    glow.addColorStop(1, 'rgba(220, 245, 255, 0)');
+    context.fillStyle = glow;
+    context.fillRect(pos.x - c.head * 4, pos.y - c.head * 4, c.head * 8, c.head * 8);
+    context.fillStyle = '#eaf8ff';
+    context.beginPath();
+    context.arc(pos.x, pos.y, c.head, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  /** Small drifting grit: faint grey chips that keep the lanes from feeling empty. */
+  function drawDebris(d) {
+    const pos = worldToScreen(d.x, d.y);
+    if (!onScreen(d.x, d.y, 12)) return;
+    context.save();
+    context.translate(pos.x, pos.y);
+    context.rotate(d.rot);
+    context.fillStyle = `rgba(${Math.floor(120 * d.shade)}, ${Math.floor(118 * d.shade)}, ${Math.floor(128 * d.shade)}, 0.85)`;
+    context.beginPath();
+    context.moveTo(d.r, 0);
+    context.lineTo(d.r * 0.3, d.r * 0.8);
+    context.lineTo(-d.r * 0.7, d.r * 0.5);
+    context.lineTo(-d.r * 0.5, -d.r * 0.8);
+    context.closePath();
+    context.fill();
+    context.restore();
+  }
+
+  /** A derelict wreck: a broken hull adrift, its emergency light still blinking. */
+  function drawDerelict(d) {
+    const pos = worldToScreen(d.x, d.y);
+    if (!onScreen(d.x, d.y, 90)) return;
+    context.save();
+    context.translate(pos.x, pos.y);
+    context.rotate(d.angle);
+    context.fillStyle = '#5a636e';
+    context.strokeStyle = '#2c333c';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(26, -6);
+    context.lineTo(10, -12);
+    context.lineTo(-18, -10);
+    context.lineTo(-26, 0);
+    context.lineTo(-14, 10);
+    context.lineTo(12, 8);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    // Torn-off wing, floating a little clear of the hull.
+    context.fillStyle = '#49525c';
+    context.beginPath();
+    context.moveTo(-6, 14);
+    context.lineTo(8, 22);
+    context.lineTo(16, 16);
+    context.closePath();
+    context.fill();
+    context.restore();
+    // Emergency beacon: blinks amber while the wreck is unscanned, green after.
+    const blink = d.scanned ? 1 : 0.4 + 0.6 * (Math.sin(animTime * 4 + d.blink) > 0 ? 1 : 0);
+    context.fillStyle = d.scanned ? `rgba(125, 220, 138, ${blink})` : `rgba(255, 180, 60, ${blink})`;
+    context.beginPath();
+    context.arc(pos.x - 14, pos.y - 8, 4, 0, Math.PI * 2);
+    context.fill();
+    context.textBaseline = 'alphabetic';
+    context.font = `bold 15px ${FONT}`;
+    context.textAlign = 'center';
+    context.lineWidth = 4;
+    context.strokeStyle = 'rgba(5, 7, 15, 0.9)';
+    context.strokeText(d.name, pos.x, pos.y - 30);
+    context.fillStyle = d.scanned ? PALETTE.green : '#ffb43c';
+    context.fillText(d.name, pos.x, pos.y - 30);
+    context.font = `13px ${FONT}`;
+    const tag = d.scanned ? 'SALVAGED ✓' : 'DERELICT — scan to salvage';
+    context.strokeText(tag, pos.x, pos.y - 12);
+    context.fillStyle = d.scanned ? PALETTE.green : PALETTE.gold;
+    context.fillText(tag, pos.x, pos.y - 12);
+    context.textBaseline = 'top';
+  }
+
+  /** A loose Helium-3 canister: gold, glowing, worth a detour to scoop up. */
+  function drawPickup(c) {
+    if (c.taken) return;
+    const pos = worldToScreen(c.x, c.y);
+    if (!onScreen(c.x, c.y, 50)) return;
+    const pulse = 0.6 + 0.4 * Math.sin(animTime * 3 + c.phase);
+    const glow = context.createRadialGradient(pos.x, pos.y, 2, pos.x, pos.y, 30 + pulse * 8);
+    glow.addColorStop(0, `rgba(255, 200, 87, ${0.4 * pulse})`);
+    glow.addColorStop(1, 'rgba(255, 200, 87, 0)');
+    context.fillStyle = glow;
+    context.fillRect(pos.x - 40, pos.y - 40, 80, 80);
+    context.save();
+    context.translate(pos.x, pos.y);
+    context.rotate(Math.sin(animTime * 1.5 + c.phase) * 0.25);
+    context.fillStyle = PALETTE.gold;
+    context.strokeStyle = '#8a6a2c';
+    context.lineWidth = 2;
+    roundRect(-11, -8, 22, 16, 4);
+    context.fill();
+    context.stroke();
+    context.fillStyle = '#1c1430';
+    context.font = `bold 11px ${FONT}`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText('He-3', 0, 1);
+    context.restore();
+    context.textBaseline = 'top';
   }
 
   function drawPlanet(state, p) {
@@ -163,6 +323,19 @@ export function createRenderer(canvas, world) {
       }
     }
     context.restore();
+    // The planet's moon, circling on its orbit — plus the faint orbit ring.
+    const moon = p.moon;
+    const mx = pos.x + Math.cos(moon.angle) * moon.dist;
+    const my = pos.y + Math.sin(moon.angle) * moon.dist;
+    context.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(pos.x, pos.y, moon.dist, 0, Math.PI * 2);
+    context.stroke();
+    context.fillStyle = '#c8d4dc';
+    context.beginPath();
+    context.arc(mx, my, moon.r, 0, Math.PI * 2);
+    context.fill();
     if (p.kind === 'gas') {
       // ZEPHYR's rings, tilted.
       context.save();
@@ -529,6 +702,9 @@ export function createRenderer(canvas, world) {
     else line = `SURVEY ${m.surveyed}/${m.total} PLANETS — THEN RETURN HOME`;
     context.textBaseline = 'top';
     text(line, FIELD.width / 2, 18, 20, m.done ? PALETTE.green : PALETTE.text, 'center', true);
+    // Mission checklist: every planet in one line, checked off as it is surveyed.
+    const chips = state.planets.map((p) => `${p.surveyed ? '✓' : '○'} ${p.name}`).join('   ');
+    text(chips, FIELD.width / 2, 46, 14, PALETTE.muted, 'center', true);
     text('↑ thrust · ↓ retro-burn · ← → steer · hold E to scan · P pause', 20, 692, 15, PALETTE.muted, 'left');
   }
 
@@ -595,6 +771,21 @@ export function createRenderer(canvas, world) {
       context.fillStyle = a.scanned ? PALETTE.green : PALETTE.scanBeam;
       context.fillRect(mapX(a.x) - 3, mapY(a.y) - 3, 6, 6);
     }
+    for (const d of state.derelicts) {
+      context.fillStyle = d.scanned ? PALETTE.green : '#ffb43c';
+      context.save();
+      context.translate(mapX(d.x), mapY(d.y));
+      context.rotate(Math.PI / 4);
+      context.fillRect(-3, -3, 6, 6);
+      context.restore();
+    }
+    for (const c of state.pickups) {
+      if (c.taken) continue;
+      context.fillStyle = PALETTE.gold;
+      context.beginPath();
+      context.arc(mapX(c.x), mapY(c.y), 2.5, 0, Math.PI * 2);
+      context.fill();
+    }
     context.fillStyle = '#ffffff';
     context.fillRect(mapX(state.station.x) - 4, mapY(state.station.y) - 4, 8, 8);
     const s = state.ship;
@@ -640,7 +831,8 @@ export function createRenderer(canvas, world) {
       `Scan all ${SURVEY_TARGET} planets — VESKAR, THALOR, CINDER,`,
       'NIVARA and ringed ZEPHYR — then bring the data home.',
       'Thrust burns fuel. Dock at HAVEN STATION to refuel.',
-      'Anomalies hide extra data for pilots who detour.',
+      'Anomalies hide extra data; derelict wrecks hold salvage,',
+      'and loose Helium-3 canisters are worth scooping up.',
       best > 0 ? `Best mission score ${best}` : 'No mission flown yet — set the first score.',
     ];
     drawPanel('STARFALL SURVEY', lines, '');
@@ -688,9 +880,14 @@ export function createRenderer(canvas, world) {
     updateCamera(state);
     context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
     drawBackdrop(state);
+    drawSun(state.sun);
+    for (const c of state.comets) drawComet(c);
+    for (const d of state.debris) drawDebris(d);
     for (const p of state.planets) drawPlanet(state, p);
     drawStation(state.station);
     for (const a of state.anomalies) drawAnomaly(a);
+    for (const d of state.derelicts) drawDerelict(d);
+    for (const c of state.pickups) drawPickup(c);
     for (const rock of state.asteroids) drawAsteroid(rock);
     drawScan(state);
     drawShip(state);

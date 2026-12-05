@@ -5,7 +5,7 @@
 // happened as bit flags, so the caller can react without the world knowing about screens
 // or sound.
 
-import { ANOMALIES, BELT, DOCK, FUEL, PLANETS, SCAN, SHIP, STATION, SURVEY_TARGET, WORLD } from './config.js';
+import { ANOMALIES, BELT, COMETS, DEBRIS, DERELICTS, DOCK, FUEL, PICKUPS, PLANETS, SCAN, SHIP, STATION, SUN, SURVEY_TARGET, WORLD } from './config.js';
 
 export const EVENT_SURVEY = 1;
 export const EVENT_ANOMALY = 2;
@@ -13,6 +13,8 @@ export const EVENT_DOCK = 4;
 export const EVENT_COMPLETE = 8;
 export const EVENT_COLLISION = 16;
 export const EVENT_FUEL_LOW = 32;
+export const EVENT_DERELICT = 64;
+export const EVENT_PICKUP = 128;
 
 export const PHASE_PLAYING = 'playing';
 export const PHASE_COMPLETE = 'complete';
@@ -45,6 +47,7 @@ export function createWorld(random) {
     radius: p.radius,
     helium: p.helium,
     data: p.data,
+    flavor: p.flavor,
     x: p.x + (random() - 0.5) * 2 * p.jitter,
     y: p.y + (random() - 0.5) * 2 * p.jitter,
     surveyed: false,
@@ -55,6 +58,13 @@ export function createWorld(random) {
       r: 0.08 + random() * 0.14,
     })),
     bandPhase: random() * Math.PI * 2,
+    // One small moon, circling slowly — the sector keeps moving even at rest.
+    moon: {
+      angle: random() * Math.PI * 2,
+      dist: p.radius + 34 + random() * 22,
+      r: 5 + random() * 4,
+      speed: 0.12 + random() * 0.1,
+    },
   }));
   const anomalies = ANOMALIES.map((a) => ({
     name: a.name,
@@ -63,6 +73,43 @@ export function createWorld(random) {
     data: a.data,
     scanned: false,
     phase: random() * Math.PI * 2,
+  }));
+  const derelicts = DERELICTS.map((d) => ({
+    name: d.name,
+    x: d.x + (random() - 0.5) * 60,
+    y: d.y + (random() - 0.5) * 60,
+    data: d.data,
+    helium: d.helium,
+    scanned: false,
+    angle: random() * Math.PI * 2,
+    blink: random() * Math.PI * 2,
+  }));
+  const pickups = PICKUPS.map((c) => ({
+    x: c.x + (random() - 0.5) * 50,
+    y: c.y + (random() - 0.5) * 50,
+    taken: false,
+    phase: random() * Math.PI * 2,
+  }));
+  // Comets: bright heads with tails, crossing the sector on long diagonals.
+  const comets = Array.from({ length: COMETS.count }, (_, i) => ({
+    x: random() * WORLD.width,
+    y: random() * WORLD.height,
+    vx: (i % 2 === 0 ? 1 : -1) * (26 + random() * 18),
+    vy: 14 + random() * 16,
+    head: 5 + random() * 3,
+    phase: random() * Math.PI * 2,
+  }));
+  // Drifting grit across the whole sector: small rocks that never collide, only
+  // make the lanes feel travelled.
+  const debris = Array.from({ length: DEBRIS.count }, () => ({
+    x: random() * WORLD.width,
+    y: random() * WORLD.height,
+    r: 2 + random() * 5,
+    rot: random() * Math.PI * 2,
+    spin: (random() - 0.5) * 0.5,
+    vx: (random() - 0.5) * 8,
+    vy: (random() - 0.5) * 8,
+    shade: 0.6 + random() * 0.5,
   }));
   const asteroids = [];
   for (let i = 0; i < BELT.count; i += 1) {
@@ -80,16 +127,17 @@ export function createWorld(random) {
       shade: 0.75 + random() * 0.4,
     });
   }
-  // Starfield in three parallax layers, spread across the whole sector.
+  // Starfield in three parallax layers, spread across the whole sector — denser
+  // and brighter than before, so no stretch of space reads as empty black.
   const stars = [];
   for (let layer = 0; layer < 3; layer += 1) {
-    const count = [260, 150, 70][layer];
+    const count = [420, 240, 120][layer];
     for (let i = 0; i < count; i += 1) {
       stars.push({
         x: random() * WORLD.width,
         y: random() * WORLD.height,
         layer,
-        size: 0.6 + random() * (layer === 2 ? 1.8 : 1.1),
+        size: 0.8 + random() * (layer === 2 ? 2.4 : 1.5),
         twinkle: random() * Math.PI * 2,
         warm: random() < 0.22,
       });
@@ -100,6 +148,8 @@ export function createWorld(random) {
     { x: 900, y: 1900, r: 520, color: '64, 80, 190' },
     { x: 2800, y: 500, r: 460, color: '150, 60, 140' },
     { x: 2100, y: 2200, r: 420, color: '40, 130, 110' },
+    { x: 1500, y: 900, r: 480, color: '190, 110, 40' },
+    { x: 3200, y: 2000, r: 430, color: '70, 60, 180' },
   ];
 
   const station = { name: STATION.name, x: STATION.x, y: STATION.y, radius: STATION.radius, spin: 0 };
@@ -127,8 +177,13 @@ export function createWorld(random) {
     planets,
     anomalies,
     asteroids,
+    derelicts,
+    pickups,
+    comets,
+    debris,
     stars,
     nebulae,
+    sun: { x: SUN.x, y: SUN.y, radius: SUN.radius },
     station,
     ship,
     log: [],
@@ -156,6 +211,8 @@ export function createWorld(random) {
   function reset() {
     for (const p of planets) p.surveyed = false;
     for (const a of anomalies) a.scanned = false;
+    for (const d of derelicts) d.scanned = false;
+    for (const c of pickups) c.taken = false;
     ship.x = STATION.x + 120;
     ship.y = STATION.y + 60;
     ship.angle = -Math.PI / 4;
@@ -192,7 +249,8 @@ export function createWorld(random) {
     return planets.filter((p) => p.surveyed).length;
   }
 
-  /** The nearest thing worth scanning from (x, y): an unsurveyed planet, then an anomaly. */
+  /** The nearest thing worth scanning from (x, y): an unsurveyed planet, then an
+   *  anomaly or a derelict wreck. */
   function nearestScannable(x, y) {
     let best = null;
     let bestDist = Infinity;
@@ -210,6 +268,14 @@ export function createWorld(random) {
       if (d < bestDist) {
         bestDist = d;
         best = { kind: 'anomaly', target: a, edgeDist: d };
+      }
+    }
+    for (const d of derelicts) {
+      if (d.scanned) continue;
+      const dist = Math.hypot(d.x - x, d.y - y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = { kind: 'derelict', target: d, edgeDist: dist };
       }
     }
     return best;
@@ -324,11 +390,19 @@ export function createWorld(random) {
       s.data += p.data;
       state.mission.surveyed = surveyedCount();
       addLog(`SURVEYED ${p.name} — +${p.helium} Helium-3, +${p.data} Data.`);
+      if (p.flavor) addLog(`${p.name}: ${p.flavor}`);
       events |= EVENT_SURVEY;
       if (state.mission.surveyed >= SURVEY_TARGET) {
         state.mission.done = true;
         addLog(`All ${SURVEY_TARGET} planets surveyed. Return to ${STATION.name}!`);
       }
+    } else if (found.kind === 'derelict') {
+      const d = found.target;
+      d.scanned = true;
+      s.data += d.data;
+      s.helium += d.helium;
+      addLog(`SALVAGED ${d.name} — wreck holds +${d.helium} He-3, +${d.data} Data.`);
+      events |= EVENT_DERELICT;
     } else {
       const a = found.target;
       a.scanned = true;
@@ -362,14 +436,44 @@ export function createWorld(random) {
     if (state.phase === PHASE_COMPLETE) return events;
     state.time += dt;
 
+    // The sector keeps moving: comets cross, moons circle, debris drifts.
+    for (const c of comets) {
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      if (c.x < -200) c.x = WORLD.width + 200;
+      if (c.x > WORLD.width + 200) c.x = -200;
+      if (c.y > WORLD.height + 200) { c.y = -200; c.x = random() * WORLD.width; }
+    }
+    for (const p of planets) p.moon.angle += p.moon.speed * dt;
+    for (const d of debris) {
+      d.rot += d.spin * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      if (d.x < 0) d.x = WORLD.width;
+      if (d.x > WORLD.width) d.x = 0;
+      if (d.y < 0) d.y = WORLD.height;
+      if (d.y > WORLD.height) d.y = 0;
+    }
+
     integrate(input, dt);
+
+    // Helium canisters: fly through one to scoop it up.
+    for (const c of pickups) {
+      if (c.taken) continue;
+      if (Math.hypot(ship.x - c.x, ship.y - c.y) < 44) {
+        c.taken = true;
+        ship.helium += 6;
+        addLog('Canister scooped — +6 Helium-3.');
+        events |= EVENT_PICKUP;
+      }
+    }
 
     // Scanning: hold the beam on a nearby unsurveyed body, steady and slow.
     const s = ship;
     if (input.scan && s.fuel > 0) {
       const found = nearestScannable(s.x, s.y);
       if (found && found.edgeDist <= SCAN.range && s.speed <= SCAN.maxSpeed) {
-        const need = found.kind === 'planet' ? SCAN.time : SCAN.anomalyTime;
+        const need = found.kind === 'planet' ? SCAN.time : found.kind === 'derelict' ? SCAN.derelictTime : SCAN.anomalyTime;
         if (s.scanTarget !== found.target) {
           s.scanTarget = found.target;
           s.scanProgress = 0;

@@ -8,7 +8,7 @@
 // for a screenshot.
 import { BEST_KEY, FIELD, STEP } from './config.js';
 import { createRandom } from './random.js';
-import { EVENT_COMPLETE, EVENT_COLLISION, EVENT_DOCK, EVENT_FUEL_LOW, EVENT_SURVEY, PHASE_COMPLETE, createWorld } from './world.js';
+import { EVENT_COMPLETE, EVENT_COLLISION, EVENT_DERELICT, EVENT_DOCK, EVENT_FUEL_LOW, EVENT_PICKUP, EVENT_SURVEY, PHASE_COMPLETE, createWorld } from './world.js';
 import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE, ACTION_RESTART, createInput } from './input.js';
 import { FINISH_RESTART_BUTTON, TITLE_START_BUTTON, createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { ensureAudio, playBump, playComplete, playDiscovery, playDock, playFuelWarning, playScanTick, setEngine, toggleMute } from './audio.js';
@@ -147,6 +147,11 @@ function runGame() {
       playDiscovery();
       announce(`Surveyed. ${world.state.mission.surveyed} of 5 planets.`);
     }
+    if (events & EVENT_DERELICT) {
+      playDiscovery();
+      announce('Derelict salvaged.');
+    }
+    if (events & EVENT_PICKUP) playDiscovery();
     if (events & EVENT_DOCK) playDock();
     if (events & EVENT_COLLISION) playBump();
     if (events & EVENT_FUEL_LOW) playFuelWarning();
