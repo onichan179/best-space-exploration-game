@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DOCK, FUEL, SCAN, SHIP, STEP, SURVEY_TARGET } from '../game/src/config.js';
 import { createRandom } from '../game/src/random.js';
-import { EVENT_ANOMALY, EVENT_COMPLETE, EVENT_DERELICT, EVENT_DOCK, EVENT_PICKUP, EVENT_SURVEY, PHASE_COMPLETE, PHASE_PLAYING, createWorld } from '../game/src/world.js';
+import { EVENT_ANOMALY, EVENT_COMPLETE, EVENT_DERELICT, EVENT_DOCK, EVENT_PICKUP, EVENT_POD, EVENT_SURVEY, PHASE_COMPLETE, PHASE_PLAYING, createWorld } from '../game/src/world.js';
 
 const IDLE = { up: false, down: false, left: false, right: false, scan: false };
 const THRUST = { up: true, down: false, left: false, right: false, scan: false };
@@ -55,6 +55,9 @@ test('reset starts a fresh mission: ship by the station, full tank, 5 planets to
   assert.ok(stationDist < 300, `ship starts near the station, got ${stationDist.toFixed(0)}`);
   assert.ok(s.log.length >= 2, 'the log opens with the mission briefing');
   assert.ok(s.log.some((l) => l.includes('Survey 5 planets')), 'the log names the mission');
+  assert.equal(s.pod.rescued, false, 'the escape pod starts unrescued');
+  assert.deepEqual(s.mission.bonuses, { echo: 0, wreck: 0, canister: 0 }, 'bonus goals start at zero');
+  assert.equal(s.mission.bonusScore, 0);
 });
 
 test('thrust moves the ship forward and burns fuel', () => {
@@ -185,6 +188,64 @@ test('surveying a planet logs its own discovery line, not just the payout', () =
   assert.ok(s.log.some((l) => l.includes(planet.flavor)), `the log carries ${planet.name}'s flavour line`);
 });
 
+test('flying close to the escape pod rescues the survivor and pays Data', () => {
+  const world = freshWorld();
+  world.reset();
+  const s = world.state;
+  park(world, s.pod.x, s.pod.y);
+  const events = world.step(STEP, IDLE);
+  assert.ok(events & EVENT_POD, 'flying by the pod fires EVENT_POD');
+  assert.equal(s.pod.rescued, true);
+  assert.equal(s.ship.data, 20, 'one rescue pays 20 Data');
+  assert.ok(s.log.some((l) => l.includes('POD RESCUED')), 'the log records the rescue');
+  // A second pass pays nothing more.
+  world.step(STEP, IDLE);
+  assert.equal(s.ship.data, 20, 'the pod cannot be rescued twice');
+});
+
+test('scanning all three anomalies pays the ECHO SWEEP bonus', () => {
+  const world = freshWorld();
+  world.reset();
+  const s = world.state;
+  // Park by each anomaly in turn: the bonus is about finishing the set, and the
+  // single-anomaly test already covers flying out to one.
+  for (const anomaly of s.anomalies) {
+    park(world, anomaly.x + 100, anomaly.y, anomaly);
+    scanBody(world, anomaly);
+  }
+  assert.equal(s.mission.bonuses.echo, 3);
+  assert.equal(s.mission.bonusScore, 50, 'ECHO SWEEP pays 50 score');
+  assert.ok(s.mission.bonusEarned.includes('ECHO SWEEP'));
+  assert.ok(s.log.some((l) => l.includes('ECHO SWEEP')), 'the log records the bonus');
+});
+
+test('salvaging both wrecks pays the SALVAGE CREW bonus', () => {
+  const world = freshWorld();
+  world.reset();
+  const s = world.state;
+  for (const wreck of s.derelicts) {
+    park(world, wreck.x + 100, wreck.y, wreck);
+    scanBody(world, wreck);
+  }
+  assert.equal(s.mission.bonuses.wreck, 2);
+  assert.equal(s.mission.bonusScore, 40, 'SALVAGE CREW pays 40 score');
+  assert.ok(s.mission.bonusEarned.includes('SALVAGE CREW'));
+});
+
+test('scooping all six canisters pays the CANISTER RUN bonus', () => {
+  const world = freshWorld();
+  world.reset();
+  const s = world.state;
+  for (const canister of s.pickups) {
+    park(world, canister.x, canister.y);
+    world.step(STEP, IDLE);
+  }
+  assert.equal(s.mission.bonuses.canister, 6);
+  assert.equal(s.mission.bonusScore, 30, 'CANISTER RUN pays 30 score');
+  assert.ok(s.mission.bonusEarned.includes('CANISTER RUN'));
+  assert.equal(s.ship.helium, 36, 'six canisters pay 36 Helium-3');
+});
+
 test('docking at the station refills the tank', () => {
   const world = freshWorld();
   world.reset();
@@ -253,8 +314,8 @@ test('the full mission completes: five surveys, then home to dock, with a score'
   assert.ok(events & EVENT_COMPLETE, 'docking home with all five surveys fires EVENT_COMPLETE');
   assert.equal(s.phase, PHASE_COMPLETE);
   assert.ok(s.mission.score > 0, `a score is recorded, got ${s.mission.score}`);
-  const expected = s.ship.data * 10 + s.ship.helium * 5 + Math.round(s.ship.fuel) * 2;
-  assert.equal(s.mission.score, expected, 'score = data*10 + helium*5 + fuel*2');
+  const expected = s.ship.data * 10 + s.ship.helium * 5 + Math.round(s.ship.fuel) * 2 + s.mission.bonusScore;
+  assert.equal(s.mission.score, expected, 'score = data*10 + helium*5 + fuel*2 + bonuses');
   assert.ok(s.log.some((l) => l.includes('MISSION COMPLETE')), 'the log records the finish');
 });
 
