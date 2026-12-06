@@ -9,7 +9,11 @@ dock at the station to refuel, thread (or go around) the asteroid belt, and deto
 for the strange ECHO anomalies, which pay extra Data. Derelict wrecks hold salvage,
 loose Helium-3 canisters are worth scooping up on the way, and every planet has its
 own discovery to log — the sector is alive with a sun, comets, moons and drifting
-debris. Every discovery lands in the ship's LOG. An original space game built for make.fun's
+debris. Bonus goals pay extra score: sweep all 3 ECHO anomalies (ECHO SWEEP +50),
+salvage both wrecks (SALVAGE CREW +40), scoop all 6 canisters (CANISTER RUN +30)
+— and a stranded escape pod waits on the VESKAR–THALOR lane, its SOS light
+blinking, worth +20 Data to whoever flies close enough to rescue it. Every
+discovery lands in the ship's LOG. An original space game built for make.fun's
 [Make the best space exploration game](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
 bounty: plain static files, no library, no network request, desktop keyboard + mouse.
 
@@ -24,12 +28,19 @@ bounty: plain static files, no library, no network request, desktop keyboard + m
 - **Salvage & scoops** — derelict wrecks (KESTREL, MERIDIAN) scan slower but pay
   Helium-3 too; gold Helium-3 canisters along the lanes are scooped up just by
   flying through them (+6 each).
+- **Bonus goals** — the HUD tracks a second layer of objectives: ECHO SWEEP (scan
+  all 3 anomalies, +50), SALVAGE CREW (salvage both wrecks, +40), CANISTER RUN
+  (scoop all 6 canisters, +30). They are scored on top of the mission total and
+  listed on the mission-complete screen.
+- **Rescue the pod** — a stranded escape pod drifts on the VESKAR–THALOR lane,
+  flashing SOS. Fly within range to bring the survivor aboard (+20 Data). It
+  shows on the sector map as a white diamond.
 - **Mission checklist** — the top of the screen lists all five planets and checks
   them off as they are surveyed, so you always know what is left.
 - **Fuel** — thrust and scanning burn it. Below 25 the warning flashes; dock at
   HAVEN STATION (slow, inside the dashed ring) to refuel.
 - **Mission** — survey all 5 planets, then dock home. Score = Data × 10 +
-  Helium-3 × 5 + fuel left × 2. The sector map, the gold arrow and the LOG keep
+  Helium-3 × 5 + fuel left × 2 + bonus goals. The sector map, the gold arrow and the LOG keep
   you pointed at what is next.
 - **Hazards** — planets are solid, asteroids knock you off course, and the sector's
   edge bounces you back in. A long leg across the belt is safer around its north side.
