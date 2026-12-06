@@ -92,12 +92,23 @@ export const PICKUPS = [
   { x: 1050, y: 1550 },
 ];
 
+/** Bonus goals: extra score for finishing a whole set — the mission's second layer. */
+export const BONUSES = {
+  echo: { need: 3, points: 50, label: 'ECHO SWEEP' },
+  wreck: { need: 2, points: 40, label: 'SALVAGE CREW' },
+  canister: { need: 6, points: 30, label: 'CANISTER RUN' },
+};
+
+/** A stranded escape pod, adrift on the VESKAR–THALOR lane: fly close to rescue the
+ *  survivor aboard. Worth 20 Data — and it shows on the sector map. */
+export const POD = { x: 1600, y: 720, data: 20, radius: 60 };
+
 /** Comets crossing the sector, bright heads with long tails. */
-export const COMETS = { count: 3 };
+export const COMETS = { count: 4 };
 
 /** Small drifting debris scattered through the whole sector: harmless grit that
  *  makes the empty lanes feel lived-in. */
-export const DEBRIS = { count: 70 };
+export const DEBRIS = { count: 100 };
 
 /** HAVEN STATION, home: where the ship starts, refuels, and must return to finish. */
 export const STATION = { name: 'HAVEN STATION', x: 620, y: 560, radius: 46 };

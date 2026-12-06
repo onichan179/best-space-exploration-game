@@ -234,10 +234,49 @@ export function createRenderer(canvas, world) {
     context.fillStyle = d.scanned ? PALETTE.green : '#ffb43c';
     context.fillText(d.name, pos.x, pos.y - 30);
     context.font = `13px ${FONT}`;
-    const tag = d.scanned ? 'SALVAGED ✓' : 'DERELICT — scan to salvage';
+    const tag = d.scanned ? 'SALVAGED ✓' : `DERELICT — +${d.helium} He-3 · +${d.data} Data`;
     context.strokeText(tag, pos.x, pos.y - 12);
     context.fillStyle = d.scanned ? PALETTE.green : PALETTE.gold;
     context.fillText(tag, pos.x, pos.y - 12);
+    context.textBaseline = 'top';
+  }
+
+  /** A stranded escape pod: a small capsule, its SOS light blinking until rescued. */
+  function drawPod(pod) {
+    const pos = worldToScreen(pod.x, pod.y);
+    if (!onScreen(pod.x, pod.y, 90)) return;
+    const blink = pod.rescued ? 1 : 0.35 + 0.65 * (Math.sin(animTime * 5 + pod.phase) > 0 ? 1 : 0);
+    context.save();
+    context.translate(pos.x, pos.y);
+    context.rotate(-0.5);
+    context.fillStyle = '#dfe8ee';
+    context.strokeStyle = '#7c8a94';
+    context.lineWidth = 2;
+    roundRect(-16, -9, 32, 18, 9);
+    context.fill();
+    context.stroke();
+    context.fillStyle = '#3fa9c9';
+    context.beginPath();
+    context.arc(8, 0, 4, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+    context.fillStyle = pod.rescued ? `rgba(125, 220, 138, ${blink})` : `rgba(255, 90, 78, ${blink})`;
+    context.beginPath();
+    context.arc(pos.x - 10, pos.y - 12, 4, 0, Math.PI * 2);
+    context.fill();
+    context.textBaseline = 'alphabetic';
+    context.font = `bold 15px ${FONT}`;
+    context.textAlign = 'center';
+    context.lineWidth = 4;
+    context.strokeStyle = 'rgba(5, 7, 15, 0.9)';
+    context.strokeText('ESCAPE POD', pos.x, pos.y - 26);
+    context.fillStyle = pod.rescued ? PALETTE.green : '#ff8a80';
+    context.fillText('ESCAPE POD', pos.x, pos.y - 26);
+    context.font = `13px ${FONT}`;
+    const tag = pod.rescued ? 'RESCUED ✓' : 'SOS — fly close to rescue';
+    context.strokeText(tag, pos.x, pos.y + 26);
+    context.fillStyle = pod.rescued ? PALETTE.green : PALETTE.red;
+    context.fillText(tag, pos.x, pos.y + 26);
     context.textBaseline = 'top';
   }
 
@@ -370,7 +409,7 @@ export function createRenderer(canvas, world) {
     context.fillStyle = p.surveyed ? PALETTE.green : '#ffffff';
     context.fillText(p.name, pos.x, pos.y - r - 12);
     context.font = `13px ${FONT}`;
-    const tag = p.surveyed ? 'SURVEYED ✓' : 'SCAN ME — hold E';
+    const tag = p.surveyed ? 'SURVEYED ✓' : `SCAN ME — +${p.helium} He-3 · +${p.data} Data`;
     context.strokeText(tag, pos.x, pos.y - r + 6);
     context.fillStyle = p.surveyed ? PALETTE.green : PALETTE.gold;
     context.fillText(tag, pos.x, pos.y - r + 6);
@@ -465,6 +504,11 @@ export function createRenderer(canvas, world) {
     context.strokeText(a.name, pos.x, pos.y - r - 8);
     context.fillStyle = a.scanned ? PALETTE.green : PALETTE.scanBeam;
     context.fillText(a.name, pos.x, pos.y - r - 8);
+    context.font = `13px ${FONT}`;
+    const tag = a.scanned ? 'SCANNED ✓' : `SCAN ME — +${a.data} Data`;
+    context.strokeText(tag, pos.x, pos.y + r + 4);
+    context.fillStyle = a.scanned ? PALETTE.green : PALETTE.scanBeam;
+    context.fillText(tag, pos.x, pos.y + r + 4);
     context.textBaseline = 'top';
   }
 
@@ -705,6 +749,15 @@ export function createRenderer(canvas, world) {
     // Mission checklist: every planet in one line, checked off as it is surveyed.
     const chips = state.planets.map((p) => `${p.surveyed ? '✓' : '○'} ${p.name}`).join('   ');
     text(chips, FIELD.width / 2, 46, 14, PALETTE.muted, 'center', true);
+    // Bonus goals: the second layer of the mission, with live progress.
+    const b = state.mission.bonuses;
+    const bonusBits = [
+      `${b.echo >= 3 ? '✓' : '○'} ECHO ${Math.min(b.echo, 3)}/3`,
+      `${b.wreck >= 2 ? '✓' : '○'} WRECK ${Math.min(b.wreck, 2)}/2`,
+      `${b.canister >= 6 ? '✓' : '○'} CANS ${Math.min(b.canister, 6)}/6`,
+      `${state.pod.rescued ? '✓' : '○'} POD`,
+    ];
+    text(`BONUS ▸ ${bonusBits.join('   ·   ')}`, FIELD.width / 2, 70, 14, PALETTE.gold, 'center', true);
     text('↑ thrust · ↓ retro-burn · ← → steer · hold E to scan · P pause', 20, 692, 15, PALETTE.muted, 'left');
   }
 
@@ -786,6 +839,15 @@ export function createRenderer(canvas, world) {
       context.arc(mapX(c.x), mapY(c.y), 2.5, 0, Math.PI * 2);
       context.fill();
     }
+    // The stranded pod: a white diamond until rescued, green after.
+    if (state.pod) {
+      context.fillStyle = state.pod.rescued ? PALETTE.green : '#ffffff';
+      context.save();
+      context.translate(mapX(state.pod.x), mapY(state.pod.y));
+      context.rotate(Math.PI / 4);
+      context.fillRect(-3.5, -3.5, 7, 7);
+      context.restore();
+    }
     context.fillStyle = '#ffffff';
     context.fillRect(mapX(state.station.x) - 4, mapY(state.station.y) - 4, 8, 8);
     const s = state.ship;
@@ -833,6 +895,8 @@ export function createRenderer(canvas, world) {
       'Thrust burns fuel. Dock at HAVEN STATION to refuel.',
       'Anomalies hide extra data; derelict wrecks hold salvage,',
       'and loose Helium-3 canisters are worth scooping up.',
+      'Bonus goals pay extra: sweep all 3 ECHO anomalies, salvage',
+      'both wrecks, scoop every canister — and rescue the pod.',
       best > 0 ? `Best mission score ${best}` : 'No mission flown yet — set the first score.',
     ];
     drawPanel('STARFALL SURVEY', lines, '');
@@ -848,18 +912,23 @@ export function createRenderer(canvas, world) {
 
   function drawOver(state, best) {
     const m = state.mission;
-    const parts = m.scoreParts || { data: 0, helium: 0, fuel: 0 };
+    const parts = m.scoreParts || { data: 0, helium: 0, fuel: 0, bonus: 0 };
     const lines = [
       `Surveyed ${m.surveyed}/${m.total} planets in ${formatTime(m.completeTime)}`,
       `Data ${state.ship.data} × 10  =  ${parts.data}`,
       `Helium-3 ${state.ship.helium} × 5  =  ${parts.helium}`,
       `Fuel left ${Math.round(state.ship.fuel)} × 2  =  ${parts.fuel}`,
+      `Bonus goals  =  ${parts.bonus || 0}`,
       `SCORE  ${m.score}${best > 0 ? `   ·   Best ${best}` : ''}`,
       '',
     ];
-    for (const p of state.planets) {
-      lines.push(`${p.surveyed ? '✓' : '·'}  ${p.name}  —  +${p.helium} He-3, +${p.data} Data`);
+    if (m.bonusEarned.length > 0) {
+      lines.push(`★  ${m.bonusEarned.join('  ·  ')}`);
     }
+    lines.push(`${state.pod.rescued ? '✓' : '·'}  ESCAPE POD  —  ${state.pod.rescued ? 'survivor rescued' : 'left adrift'}`);
+    const planetBits = state.planets.map((p) => `${p.surveyed ? '✓' : '·'} ${p.name}`);
+    lines.push(planetBits.slice(0, 3).join('   '));
+    lines.push(planetBits.slice(3).join('   '));
     drawPanel('MISSION COMPLETE', lines, '');
     const b = FINISH_RESTART_BUTTON;
     context.fillStyle = PALETTE.gold;
@@ -888,6 +957,7 @@ export function createRenderer(canvas, world) {
     for (const a of state.anomalies) drawAnomaly(a);
     for (const d of state.derelicts) drawDerelict(d);
     for (const c of state.pickups) drawPickup(c);
+    drawPod(state.pod);
     for (const rock of state.asteroids) drawAsteroid(rock);
     drawScan(state);
     drawShip(state);

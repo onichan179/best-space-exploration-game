@@ -5,7 +5,7 @@
 // happened as bit flags, so the caller can react without the world knowing about screens
 // or sound.
 
-import { ANOMALIES, BELT, COMETS, DEBRIS, DERELICTS, DOCK, FUEL, PICKUPS, PLANETS, SCAN, SHIP, STATION, SUN, SURVEY_TARGET, WORLD } from './config.js';
+import { ANOMALIES, BELT, BONUSES, COMETS, DEBRIS, DERELICTS, DOCK, FUEL, PICKUPS, PLANETS, POD, SCAN, SHIP, STATION, SUN, SURVEY_TARGET, WORLD } from './config.js';
 
 export const EVENT_SURVEY = 1;
 export const EVENT_ANOMALY = 2;
@@ -15,6 +15,7 @@ export const EVENT_COLLISION = 16;
 export const EVENT_FUEL_LOW = 32;
 export const EVENT_DERELICT = 64;
 export const EVENT_PICKUP = 128;
+export const EVENT_POD = 256;
 
 export const PHASE_PLAYING = 'playing';
 export const PHASE_COMPLETE = 'complete';
@@ -150,9 +151,18 @@ export function createWorld(random) {
     { x: 2100, y: 2200, r: 420, color: '40, 130, 110' },
     { x: 1500, y: 900, r: 480, color: '190, 110, 40' },
     { x: 3200, y: 2000, r: 430, color: '70, 60, 180' },
+    { x: 2400, y: 1400, r: 380, color: '200, 60, 90' },
   ];
 
   const station = { name: STATION.name, x: STATION.x, y: STATION.y, radius: STATION.radius, spin: 0 };
+
+  // The stranded escape pod, adrift on the survey lane, its SOS light blinking.
+  const pod = {
+    x: POD.x + (random() - 0.5) * 40,
+    y: POD.y + (random() - 0.5) * 40,
+    rescued: false,
+    phase: random() * Math.PI * 2,
+  };
 
   const ship = {
     x: STATION.x + 120,
@@ -185,6 +195,7 @@ export function createWorld(random) {
     nebulae,
     sun: { x: SUN.x, y: SUN.y, radius: SUN.radius },
     station,
+    pod,
     ship,
     log: [],
     mission: {
@@ -195,6 +206,10 @@ export function createWorld(random) {
       completeTime: 0,
       score: 0,
       scoreParts: null,
+      // Bonus goals: counts toward each set, points banked, labels already earned.
+      bonuses: { echo: 0, wreck: 0, canister: 0 },
+      bonusScore: 0,
+      bonusEarned: [],
     },
     time: 0,
     phase: PHASE_PLAYING,
@@ -213,6 +228,7 @@ export function createWorld(random) {
     for (const a of anomalies) a.scanned = false;
     for (const d of derelicts) d.scanned = false;
     for (const c of pickups) c.taken = false;
+    pod.rescued = false;
     ship.x = STATION.x + 120;
     ship.y = STATION.y + 60;
     ship.angle = -Math.PI / 4;
@@ -236,6 +252,9 @@ export function createWorld(random) {
     state.mission.completeTime = 0;
     state.mission.score = 0;
     state.mission.scoreParts = null;
+    state.mission.bonuses = { echo: 0, wreck: 0, canister: 0 };
+    state.mission.bonusScore = 0;
+    state.mission.bonusEarned = [];
     state.time = 0;
     state.phase = PHASE_PLAYING;
     state.collisionTimer = 0;
@@ -247,6 +266,18 @@ export function createWorld(random) {
 
   function surveyedCount() {
     return planets.filter((p) => p.surveyed).length;
+  }
+
+  /** Count one step toward a bonus set; completing the set banks its points at once. */
+  function awardBonus(key) {
+    const def = BONUSES[key];
+    const m = state.mission;
+    m.bonuses[key] += 1;
+    if (m.bonuses[key] === def.need && !m.bonusEarned.includes(def.label)) {
+      m.bonusScore += def.points;
+      m.bonusEarned.push(def.label);
+      addLog(`BONUS — ${def.label} complete, +${def.points} score.`);
+    }
   }
 
   /** The nearest thing worth scanning from (x, y): an unsurveyed planet, then an
@@ -402,12 +433,14 @@ export function createWorld(random) {
       s.data += d.data;
       s.helium += d.helium;
       addLog(`SALVAGED ${d.name} — wreck holds +${d.helium} He-3, +${d.data} Data.`);
+      awardBonus('wreck');
       events |= EVENT_DERELICT;
     } else {
       const a = found.target;
       a.scanned = true;
       s.data += a.data;
       addLog(`ANOMALY ${a.name} scanned — strange signal, +${a.data} Data.`);
+      awardBonus('echo');
       events |= EVENT_ANOMALY;
     }
     s.scanProgress = 0;
@@ -464,8 +497,17 @@ export function createWorld(random) {
         c.taken = true;
         ship.helium += 6;
         addLog('Canister scooped — +6 Helium-3.');
+        awardBonus('canister');
         events |= EVENT_PICKUP;
       }
+    }
+
+    // Stranded escape pod: fly close to bring the survivor aboard.
+    if (!pod.rescued && Math.hypot(ship.x - pod.x, ship.y - pod.y) < POD.radius) {
+      pod.rescued = true;
+      ship.data += POD.data;
+      addLog(`POD RESCUED — survivor aboard, +${POD.data} Data.`);
+      events |= EVENT_POD;
     }
 
     // Scanning: hold the beam on a nearby unsurveyed body, steady and slow.
@@ -510,8 +552,9 @@ export function createWorld(random) {
         const dataScore = s.data * 10;
         const heliumScore = s.helium * 5;
         const fuelScore = Math.round(s.fuel) * 2;
-        state.mission.score = dataScore + heliumScore + fuelScore;
-        state.mission.scoreParts = { data: dataScore, helium: heliumScore, fuel: fuelScore };
+        const bonusScore = state.mission.bonusScore;
+        state.mission.score = dataScore + heliumScore + fuelScore + bonusScore;
+        state.mission.scoreParts = { data: dataScore, helium: heliumScore, fuel: fuelScore, bonus: bonusScore };
         state.phase = PHASE_COMPLETE;
         addLog(`MISSION COMPLETE — score ${state.mission.score}.`);
         events |= EVENT_COMPLETE;
